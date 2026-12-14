@@ -3,434 +3,321 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>朋友對我的動態留言板</title>
-  
+  <title>雲端心電感應 (多人默契遊戲)</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            morandi: {
+              bg: '#F4F1EA',
+              card: '#E8E5DE',
+              primary: '#7E8D85',
+              secondary: '#B3C2C8',
+              accent: '#C5A059',
+              dark: '#5A6265',
+              muted: '#A3B18A',
+              rose: '#D6A2AD'
+            }
+          }
+        }
+      }
+    }
+  </script>
   <style>
-    /* ==========================================
-       1. 全局變數設定（方便後續修改顏色與風格）
-       ========================================== */
-    :root {
-      /* 【顏色控制區】可自由調整整體配色 */
-      --bg-color: #f7f3ef;               /* 網頁背景色（溫暖奶茶色） */
-      --card-bg: #ffffff;               /* 卡片背景色 */
-      --text-main: #5a504b;             /* 主要文字顏色（柔和深棕灰） */
-      --text-sub: #9a8f88;              /* 次要文字/時間顏色（淺灰棕） */
-      
-      /* 【輪播聚焦效果顏色】 */
-      --highlight-border: #e8a598;      /* 焦點卡片邊框顏色（乾燥玫瑰粉） */
-      --highlight-glow: rgba(232, 165, 152, 0.45); /* 聚焦卡片的柔和發光暈影 */
-      --highlight-scale: 1.05;          /* 聚焦時放大的比例 (1.05 代表放大 5%) */
-      
-      /* 【非焦點卡片的微暗/模糊特效】 */
-      --dim-opacity: 0.55;              /* 未選中卡片的透明度 */
-      --dim-blur: 1.5px;                /* 未選中卡片的模糊度 */
-      
-      /* 【動畫時間設定】 */
-      --transition-speed: 0.6s;         /* 卡片切換聚焦時的流暢速度 */
-    }
-
-    /* 全局樣式重置 */
-    * {
-      box-sizing: border-box;
-      margin: 0;
-      padding: 0;
-    }
-
     body {
-      background-color: var(--bg-color);
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans TC", sans-serif;
-      color: var(--text-main);
-      padding: 2.5rem 1rem;
-      min-height: 100vh;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-    }
-
-    /* 頁頭標題區 */
-    header {
-      text-align: center;
-      margin-bottom: 2.5rem;
-    }
-
-    header h1 {
-      font-size: 2.2rem;
-      font-weight: 500;
-      letter-spacing: 2px;
-      color: #4a403a;
-      margin-bottom: 0.5rem;
-    }
-
-    header p {
-      color: var(--text-sub);
-      font-size: 0.95rem;
-      letter-spacing: 1px;
-    }
-
-    /* ==========================================
-       2. 讀取中酷炫動畫 (Loading Animation)
-       ========================================== */
-    #loading {
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      margin-top: 5rem;
-    }
-
-    .spinner {
-      width: 50px;
-      height: 50px;
-      border: 3px solid rgba(232, 165, 152, 0.2);
-      border-top: 3px solid var(--highlight-border);
-      border-radius: 50%;
-      /* 旋轉動畫與呼吸發光效果 */
-      animation: spin 1s linear infinite, pulse 2s ease-in-out infinite;
-    }
-
-    .loading-text {
-      margin-top: 1.2rem;
-      color: var(--text-sub);
-      font-size: 1rem;
-      letter-spacing: 2px;
-      /* 閃爍動畫 */
-      animation: blink 1.5s ease-in-out infinite;
-    }
-
-    @keyframes spin {
-      0% { transform: rotate(0deg); }
-      100% { transform: rotate(360deg); }
-    }
-
-    @keyframes pulse {
-      0%, 100% { box-shadow: 0 0 15px rgba(232, 165, 152, 0.2); }
-      50% { box-shadow: 0 0 25px rgba(232, 165, 152, 0.6); }
-    }
-
-    @keyframes blink {
-      0%, 100% { opacity: 0.4; }
-      50% { opacity: 1; }
-    }
-
-    /* ==========================================
-       3. 瀑布流排版 (Masonry Layout)
-       ========================================== */
-    .masonry-container {
-      width: 100%;
-      max-width: 1100px;
-      /* 使用 CSS column-count 實現瀑布流高低錯落 */
-      column-count: 3;             /* 電腦版預設 3 欄 */
-      column-gap: 1.5rem;          /* 欄位間距 */
-      display: none;               /* 載入完成前先隱藏 */
-    }
-
-    /* 響應式調整：平板 2 欄、手機 1 欄 */
-    @media (max-width: 900px) {
-      .masonry-container { column-count: 2; }
-    }
-    @media (max-width: 600px) {
-      .masonry-container { column-count: 1; }
-    }
-
-    /* ==========================================
-       4. 留言卡片與輪播特效樣式
-       ========================================== */
-    .card {
-      background: var(--card-bg);
-      border-radius: 16px;
-      padding: 1.5rem;
-      margin-bottom: 1.5rem;
-      /* 防止卡片在瀑布流中被跨欄截斷 */
-      break-inside: avoid;
-      
-      /* 預設邊框與微柔陰影 */
-      border: 1px solid rgba(255, 255, 255, 0.8);
-      box-shadow: 0 8px 20px rgba(180, 160, 150, 0.08);
-      
-      /* 動態切換焦點時的平滑轉場 */
-      transition: all var(--transition-speed) cubic-bezier(0.25, 0.8, 0.25, 1);
-      position: relative;
-      cursor: pointer;
-    }
-
-    .card-header {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      margin-bottom: 0.8rem;
-    }
-
-    .card-name {
-      font-weight: 600;
-      font-size: 1.1rem;
-      color: #4a403a;
-    }
-
-    .card-time {
-      font-size: 0.75rem;
-      color: var(--text-sub);
-    }
-
-    .card-content {
-      font-size: 0.95rem;
-      line-height: 1.6;
-      color: var(--text-main);
-      white-space: pre-wrap; /* 保留留言換行格式 */
-      word-break: break-word;
-    }
-
-    /* 焦點卡片樣式：亮起 (Highlight) */
-    .card.highlight {
-      transform: scale(var(--highlight-scale));
-      border-color: var(--highlight-border);
-      box-shadow: 0 12px 30px var(--highlight-glow);
-      opacity: 1 !important;
-      filter: blur(0px) !important;
-      z-index: 10;
-    }
-
-    /* 非焦點卡片樣式：變暗與模糊 (Dimmed) */
-    .card.dimmed {
-      opacity: var(--dim-opacity);
-      filter: blur(var(--dim-blur));
-      transform: scale(0.98);
+      background-color: #F4F1EA;
+      color: #4A5568;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
     }
   </style>
 </head>
-<body>
+<body class="min-h-screen flex flex-col justify-between p-4 md:p-8">
 
-  <header>
-    <h1>溫柔留言牆</h1>
-    <p>來自朋友的溫暖鼓勵與悄悄話</p>
+  <!-- 頂部 Header -->
+  <header class="max-w-4xl mx-auto w-full flex justify-between items-center mb-8 border-b border-morandi-secondary/30 pb-4">
+    <div class="flex items-center space-x-3">
+      <span class="text-3xl">🧠</span>
+      <div>
+        <h1 class="text-2xl font-bold tracking-tight text-morandi-dark">雲端心電感應</h1>
+        <p class="text-xs text-gray-500">Telepathy Game · 莫蘭迪簡約版</p>
+      </div>
+    </div>
+
+    <div id="roomInfoTag" class="hidden flex items-center space-x-2 text-sm">
+      <span class="bg-morandi-card px-3 py-1 rounded-md text-morandi-dark border border-gray-300 shadow-sm">
+        房號：<strong id="displayRoomId" class="text-morandi-accent">--</strong>
+      </span>
+      <span class="bg-morandi-card px-3 py-1 rounded-md text-morandi-dark border border-gray-300 shadow-sm">
+        玩家：<strong id="displayName" class="text-morandi-primary">--</strong>
+      </span>
+    </div>
   </header>
 
-  <!-- 1. 讀取中動畫區塊 -->
-  <div id="loading">
-    <div class="spinner"></div>
-    <div class="loading-text">讀取留言中...</div>
+  <!-- 主內容區域 -->
+  <main class="max-w-4xl mx-auto w-full flex-1 flex flex-col justify-center">
+
+    <!-- 階段一：登入/建立房間 -->
+    <div id="viewLogin" class="bg-white/80 backdrop-blur border border-morandi-secondary/40 rounded-xl p-6 md:p-8 shadow-sm max-w-md mx-auto w-full">
+      <h2 class="text-xl font-bold mb-4 text-morandi-dark flex items-center gap-2">
+        <span>🚪</span> 進入或建立房間
+      </h2>
+      <div class="space-y-4">
+        <div>
+          <label class="block text-xs font-semibold uppercase text-gray-500 mb-1">您的暱稱</label>
+          <input type="text" id="inputName" placeholder="例如：小明" class="w-full px-4 py-2 border border-morandi-secondary/50 rounded-lg focus:outline-none focus:ring-2 focus:ring-morandi-primary bg-morandi-bg/30">
+        </div>
+        <div>
+          <label class="block text-xs font-semibold uppercase text-gray-500 mb-1">房間代碼 (Room ID)</label>
+          <input type="text" id="inputRoom" placeholder="例如：101 或 party" class="w-full px-4 py-2 border border-morandi-secondary/50 rounded-lg focus:outline-none focus:ring-2 focus:ring-morandi-primary bg-morandi-bg/30">
+        </div>
+        <button onclick="joinGame()" class="w-full py-3 bg-morandi-primary hover:bg-morandi-dark text-white rounded-lg font-medium transition duration-200 shadow-sm">
+          進入房間
+        </button>
+      </div>
+    </div>
+
+    <!-- 階段二：遊戲大廳/回答區 -->
+    <div id="viewGame" class="hidden space-y-6">
+
+      <!-- 題目顯示區 -->
+      <div class="bg-white/80 border border-morandi-secondary/40 rounded-xl p-6 text-center shadow-sm">
+        <span class="text-xs uppercase tracking-widest text-morandi-accent font-bold">Current Question</span>
+        <h2 id="questionTitle" class="text-2xl md:text-3xl font-bold text-morandi-dark mt-2">
+          等待房主出題中...
+        </h2>
+      </div>
+
+      <!-- 玩家填答區 -->
+      <div id="answerSection" class="bg-white/80 border border-morandi-secondary/40 rounded-xl p-6 shadow-sm max-w-lg mx-auto w-full">
+        <div class="flex gap-2">
+          <input type="text" id="inputAnswer" placeholder="請輸入你的默契答案..." class="flex-1 px-4 py-2 border border-morandi-secondary/50 rounded-lg focus:outline-none focus:ring-2 focus:ring-morandi-primary bg-morandi-bg/30">
+          <button onclick="submitAnswer()" class="px-6 py-2 bg-morandi-muted hover:bg-morandi-primary text-white rounded-lg font-medium transition duration-200">
+            送出答案
+          </button>
+        </div>
+        <p id="myAnswerStatus" class="text-xs text-gray-400 mt-2 text-center"></p>
+      </div>
+
+      <!-- 卡片牆：直接顯示答案區 -->
+      <div>
+        <div class="flex justify-between items-center mb-4">
+          <h3 class="text-lg font-bold text-morandi-dark flex items-center gap-2">
+            <span>🎴</span> 全員答案牆 <span id="playerCount" class="text-xs font-normal text-gray-500">(0 人已作答)</span>
+          </h3>
+          <span id="revealStatusText" class="text-xs px-2.5 py-1 rounded bg-morandi-accent text-white font-medium">即時顯示答案</span>
+        </div>
+        <div id="cardsGrid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4">
+          <!-- 動態卡片 -->
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <!-- 隱藏房主按鈕與房主控制台 -->
+  <footer class="mt-8 text-center relative">
+    <p class="text-xs text-gray-400">© Cloud Telepathy Game · Notion Style Morandi</p>
+    <button onclick="toggleHostPanel()" class="opacity-40 hover:opacity-100 transition-opacity absolute right-0 bottom-0 text-xs bg-morandi-card px-2 py-1 rounded border border-gray-300 text-gray-600">
+      ⚙️ 房主控制台
+    </button>
+  </footer>
+
+  <!-- 房主控制面板 -->
+  <div id="hostModal" class="hidden fixed inset-0 bg-black/30 backdrop-blur-sm flex items-center justify-center p-4 z-50">
+    <div class="bg-white border border-morandi-secondary/50 rounded-xl p-6 max-w-md w-full shadow-lg space-y-4">
+      <div class="flex justify-between items-center border-b border-gray-100 pb-2">
+        <h3 class="font-bold text-morandi-dark flex items-center gap-2">👑 房主專屬控制台</h3>
+        <button onclick="toggleHostPanel()" class="text-gray-400 hover:text-gray-600">✕</button>
+      </div>
+
+      <div class="space-y-2">
+        <label class="block text-xs font-semibold text-gray-500">出新題目 (將清空上一輪答案)</label>
+        <div class="flex gap-2">
+          <input type="text" id="hostQuestionInput" placeholder="例如：提到夏天會想到什麼？" class="flex-1 px-3 py-2 border rounded-lg text-sm bg-morandi-bg/20">
+          <button onclick="hostSetQuestion()" class="px-4 py-2 bg-morandi-primary text-white text-sm rounded-lg hover:bg-morandi-dark">
+            發布題目
+          </button>
+        </div>
+      </div>
+
+      <hr class="border-gray-100">
+
+      <div class="grid grid-cols-1 gap-2">
+        <button onclick="hostResetGame()" class="py-2.5 bg-morandi-rose text-white rounded-lg text-sm font-medium hover:opacity-90 transition shadow-sm">
+          🔄 重置房間狀態
+        </button>
+      </div>
+    </div>
   </div>
 
-  <!-- 2. 瀑布流留言卡片容器 -->
-  <main id="masonry" class="masonry-container"></main>
-
+  <!-- JavaScript 邏輯 -->
   <script>
-    /* ==========================================
-       5. JavaScript 邏輯控制區
-       ========================================== */
+    const GAS_API_URL = "https://script.google.com/macros/s/AKfycbyPW1_BzE5EvvzokjKGfsvinIAQbmRN0NC88lMu9vSq7TFVigSH7qnUZyRTewmoW1qF/exec";
+   
+    let currentRoom = "";
+    let currentName = "";
+    let pollingInterval = null;
+    let localGameState = { status: "revealed", question: "", answers: {} };
 
-    // 【設定參數】可在此調整 CSV 網址與輪播秒數
-    const CONFIG = {
-      // 原試算表網址
-      rawUrl: 'https://docs.google.com/spreadsheets/d/e/2PACX-1vQVBYtuTKXweyueKDUSDG_ZXPWca_R7i8eI_j2yHyW92i69_74ZobmAI1efVmXuw5wMLq7WNiVxykjp/pubhtml',
-      
-      // 【輪播時間設定】單位：毫秒 (3000ms = 3 秒)
-      carouselInterval: 3000 
-    };
+    // 1. 登入/加入房間
+    function joinGame() {
+      const name = document.getElementById('inputName').value.trim();
+      const room = document.getElementById('inputRoom').value.trim();
 
-    let messages = [];          // 存放解析後的留言資料陣列
-    let currentIndex = 0;       // 當前高亮卡片的索引值
-    let timer = null;           // 輪播計時器
+      if (!name || !room) {
+        alert("請輸入暱稱與房間代碼！");
+        return;
+      }
 
-    // DOM 元素取得
-    const loadingEl = document.getElementById('loading');
-    const masonryEl = document.getElementById('masonry');
+      currentName = name;
+      currentRoom = room;
 
-    // 頁面載入後自動開始讀取資料
-    fetchMessages();
+      document.getElementById('displayRoomId').innerText = currentRoom;
+      document.getElementById('displayName').innerText = currentName;
 
-    /**
-     * 從 Google 試算表抓取並解析 CSV 資料
-     */
-    async function fetchMessages() {
-      // 自動將網頁版 pubhtml 網址轉為匯出 CSV 格式
-      const csvUrl = CONFIG.rawUrl.replace(/\/pubhtml.*$/, '/pub?output=csv');
+      document.getElementById('viewLogin').classList.add('hidden');
+      document.getElementById('viewGame').classList.remove('hidden');
+      document.getElementById('roomInfoTag').classList.remove('hidden');
+
+      fetchGameState();
+      pollingInterval = setInterval(fetchGameState, 2000);
+    }
+
+    // 2. GET API: Lấy dữ liệu trực tiếp từ Google Sheet
+    async function fetchGameState() {
+      if (!currentRoom) return;
 
       try {
-        const response = await fetch(csvUrl);
-        if (!response.ok) throw new Error('無法連線至 Google 試算表');
-        
-        const csvText = await response.text();
-        
-        // 解析 CSV 並轉換成 JavaScript 陣列
-        messages = parseCSV(csvText);
-
-        // 隱藏讀取動畫，顯示留言牆
-        loadingEl.style.display = 'none';
-        masonryEl.style.display = 'block';
-
-        // 動態生成留言卡片
-        renderCards(messages);
-
-        // 啟動自動輪播亮起特效
-        if (messages.length > 0) {
-          startCarousel();
-        }
-
-      } catch (error) {
-        console.error('抓取留言資料失敗：', error);
-        loadingEl.innerHTML = '<div class="loading-text" style="color: #d97777;">留言載入失敗，請稍後重試。</div>';
+        const response = await fetch(`${GAS_API_URL}?room=${encodeURIComponent(currentRoom)}&_t=${Date.now()}`, {
+          method: "GET",
+          redirect: "follow"
+        });
+        const data = await response.json();
+        updateGameUI(data);
+      } catch (err) {
+        console.error("Polling Error:", err);
       }
     }
 
-    /**
-     * CSV 解析器 (能夠精準處理留言內容中含有「逗號」或「雙引號/換行」的情況)
-     */
-    function parseCSV(text) {
-      const result = [];
-      let row = [];
-      let col = '';
-      let inQuotes = false;
-
-      for (let i = 0; i < text.length; i++) {
-        const char = text[i];
-        const nextChar = text[i + 1];
-
-        if (char === '"') {
-          // 處理雙引號轉義
-          if (inQuotes && nextChar === '"') {
-            col += '"';
-            i++;
-          } else {
-            inQuotes = !inQuotes; // 切換引號區域狀態
-          }
-        } else if (char === ',' && !inQuotes) {
-          // 遇到欄位分隔逗號
-          row.push(col.trim());
-          col = '';
-        } else if ((char === '\r' || char === '\n') && !inQuotes) {
-          // 遇到換行符號
-          if (char === '\r' && nextChar === '\n') {
-            i++; // 跳過 Windows 的 \r\n
-          }
-          row.push(col.trim());
-          if (row.some(field => field !== '')) {
-            result.push(row);
-          }
-          row = [];
-          col = '';
-        } else {
-          col += char;
-        }
+    // 3. POST API: Gửi dữ liệu ghi thẳng vào Google Sheet
+    async function sendAction(actionData) {
+      try {
+        await fetch(GAS_API_URL, {
+          method: "POST",
+          redirect: "follow",
+          headers: { "Content-Type": "text/plain;charset=utf-8" },
+          body: JSON.stringify({ room: currentRoom, ...actionData })
+        });
+        setTimeout(fetchGameState, 500);
+      } catch (err) {
+        console.error("Action Error:", err);
+        alert("連線失敗，請檢查 Apps Script 權限是否已設為「所有人 (Anyone)」！");
       }
-
-      // 處理最後一行的內容
-      if (col || row.length > 0) {
-        row.push(col.trim());
-        if (row.some(field => field !== '')) {
-          result.push(row);
-        }
-      }
-
-      // 剔除第一列（標題列：時間戳記, 名字, 悄悄話）
-      const dataRows = result.slice(1);
-
-      // 轉換成物件陣列 [{ time, name, content }, ...]
-      return dataRows.map(item => ({
-        time: item[0] || '',
-        name: item[1] || '無名氏',
-        content: item[2] || ''
-      })).filter(msg => msg.content !== ''); // 排除空白留言
     }
 
-    /**
-     * 將資料動態生成為卡片 DOM 元素
-     */
-    function renderCards(data) {
-      masonryEl.innerHTML = '';
+    // 4. 更新前端 UI
+    function updateGameUI(data) {
+      if (!data) return;
+      localGameState = data;
 
-      data.forEach((item, index) => {
+      const qTitle = document.getElementById('questionTitle');
+      qTitle.innerText = data.question || "等待房主出題中...";
+
+      const answers = data.answers || {};
+      const players = Object.keys(answers);
+      document.getElementById('playerCount').innerText = `(${players.length} 人已作答)`;
+
+      const myStatus = document.getElementById('myAnswerStatus');
+      if (answers[currentName]) {
+        myStatus.innerText = `✅ 已送出您的答案：「${answers[currentName]}」`;
+        myStatus.className = "text-xs text-morandi-primary font-semibold mt-2 text-center";
+      } else {
+        myStatus.innerText = "";
+      }
+
+      renderCards(answers);
+    }
+
+    // 5. 渲染卡片：直接顯示答案 (Chống XSS)
+    function renderCards(answers) {
+      const grid = document.getElementById('cardsGrid');
+      grid.innerHTML = "";
+
+      const entries = Object.entries(answers);
+      if (entries.length === 0) {
+        grid.innerHTML = `<p class="col-span-full text-center text-sm text-gray-400 py-8">目前還沒有人填寫答案喔～</p>`;
+        return;
+      }
+
+      entries.forEach(([player, ans]) => {
+        const isMe = (player === currentName);
         const card = document.createElement('div');
-        card.className = 'card';
-        card.dataset.index = index;
+        card.className = `h-32 w-full bg-white border-2 ${isMe ? 'border-morandi-accent' : 'border-morandi-primary'} rounded-xl shadow-sm flex flex-col justify-center items-center p-3 text-center transition-all`;
 
-        // 時間格式簡化
-        const formattedTime = formatDate(item.time);
+        const nameSpan = document.createElement('span');
+        nameSpan.className = "text-xs font-semibold text-morandi-muted mb-1";
+        nameSpan.textContent = `${player} ${isMe ? '(我)' : ''} 的答案`;
 
-        card.innerHTML = `
-          <div class="card-header">
-            <span class="card-name">${escapeHTML(item.name)}</span>
-            <span class="card-time">${formattedTime}</span>
-          </div>
-          <div class="card-content">${escapeHTML(item.content)}</div>
-        `;
+        const ansSpan = document.createElement('span');
+        ansSpan.className = "text-lg font-bold text-morandi-dark break-words w-full";
+        ansSpan.textContent = ans;
 
-        // 滑鼠懸停互動：暫停輪播並直接聚焦於該卡片，離開後恢復自動輪播
-        card.addEventListener('mouseenter', () => {
-          stopCarousel();
-          highlightCard(index);
-        });
-
-        card.addEventListener('mouseleave', () => {
-          startCarousel();
-        });
-
-        masonryEl.appendChild(card);
+        card.append(nameSpan, ansSpan);
+        grid.appendChild(card);
       });
     }
 
-    /**
-     * 設定特定卡片「高亮亮起」，並將其餘卡片「變暗模糊」
-     */
-    function highlightCard(index) {
-      const cards = document.querySelectorAll('.card');
-      
-      cards.forEach((card, i) => {
-        if (i === index) {
-          card.classList.add('highlight');
-          card.classList.remove('dimmed');
-        } else {
-          card.classList.remove('highlight');
-          card.classList.add('dimmed');
-        }
-      });
-
-      currentIndex = index;
-    }
-
-    /**
-     * 啟動自動輪播計時器 (setInterval)
-     */
-    function startCarousel() {
-      stopCarousel(); // 避免重複建立多個計時器
-      
-      // 立即對當前索引卡片執行高亮
-      highlightCard(currentIndex);
-
-      // 每隔指定的秒數切換至下一張卡片
-      timer = setInterval(() => {
-        currentIndex = (currentIndex + 1) % messages.length; // 陣列循環
-        highlightCard(currentIndex);
-      }, CONFIG.carouselInterval);
-    }
-
-    /**
-     * 停止自動輪播計時器
-     */
-    function stopCarousel() {
-      if (timer) {
-        clearInterval(timer);
-        timer = null;
+    // 6. 玩家動作：送出答案
+    function submitAnswer() {
+      const input = document.getElementById('inputAnswer');
+      const ans = input.value.trim();
+      if (!ans) {
+        alert("請輸入答案！");
+        return;
       }
+
+      const tempAnswers = { ...(localGameState.answers || {}), [currentName]: ans };
+      updateGameUI({ ...localGameState, answers: tempAnswers });
+
+      sendAction({
+        action: "submit_answer",
+        playerName: currentName,
+        answer: ans
+      });
+      input.value = "";
     }
 
-    /**
-     * 日期格式整理（取日期部分）
-     */
-    function formatDate(timeStr) {
-      if (!timeStr) return '';
-      return timeStr.split(' ')[0] || timeStr;
+    // Hỗ trợ phím Enter cho tất cả ô nhập liệu
+    document.getElementById('inputName').addEventListener('keypress', (e) => { if (e.key === 'Enter') joinGame(); });
+    document.getElementById('inputRoom').addEventListener('keypress', (e) => { if (e.key === 'Enter') joinGame(); });
+    document.getElementById('inputAnswer').addEventListener('keypress', (e) => { if (e.key === 'Enter') submitAnswer(); });
+    document.getElementById('hostQuestionInput').addEventListener('keypress', (e) => { if (e.key === 'Enter') hostSetQuestion(); });
+
+    // 7. 房主功能控制
+    function toggleHostPanel() {
+      document.getElementById('hostModal').classList.toggle('hidden');
     }
 
-    /**
-     * XSS 防禦機制（過濾 HTML 特殊符號）
-     */
-    function escapeHTML(str) {
-      return str
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;')
-        .replace(/'/g, '&#039;');
+    function hostSetQuestion() {
+      const q = document.getElementById('hostQuestionInput').value.trim();
+      if (!q) {
+        alert("請輸入題目！");
+        return;
+      }
+      sendAction({
+        action: "set_question",
+        question: q
+      });
+      document.getElementById('hostQuestionInput').value = "";
+      toggleHostPanel();
+    }
+
+    function hostResetGame() {
+      if (confirm("確定要重置目前房間的題目與所有答案嗎？")) {
+        sendAction({ action: "reset" });
+        toggleHostPanel();
+      }
     }
   </script>
 </body>
